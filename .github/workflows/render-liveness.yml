@@ -3,6 +3,7 @@ name: Render liveness check
 on:
   schedule:
     - cron: '7-57/10 * * * *'
+    - cron: '12 */6 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -17,6 +18,7 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Check the public BriefActions process
+        if: github.event_name == 'schedule' && github.event.schedule == '7-57/10 * * * *'
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error --connect-timeout 10 --max-time 100 \
@@ -26,3 +28,14 @@ jobs:
             exit 1
           fi
           echo 'BriefActions is responding.'
+      - name: Check BriefActions and Supabase storage readiness
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '12 */6 * * *'
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error --connect-timeout 10 --max-time 100 \
+            --header 'Accept: application/json' https://briefactions.onrender.com/api/health)"
+          if [[ "$response" != '{"status":"ready"}' ]]; then
+            echo 'BriefActions did not return its storage readiness response.'
+            exit 1
+          fi
+          echo 'BriefActions and its workspace storage are responding.'
