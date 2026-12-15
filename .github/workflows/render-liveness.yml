@@ -1,0 +1,28 @@
+name: Render liveness check
+
+on:
+  schedule:
+    - cron: '7-57/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: render-liveness
+  cancel-in-progress: false
+
+jobs:
+  liveness:
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps:
+      - name: Check the public BriefActions process
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error --connect-timeout 10 --max-time 100 \
+            --header 'Accept: application/json' https://briefactions.onrender.com/api/live)"
+          if [[ "$response" != '{"status":"alive"}' ]]; then
+            echo 'BriefActions did not return its liveness response.'
+            exit 1
+          fi
+          echo 'BriefActions is responding.'
